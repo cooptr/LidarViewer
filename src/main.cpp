@@ -5,6 +5,6 @@
 #include "las_loader.hpp"
 
 int main() {
-  render_test("987212.las");
+  render_test("");
   return 0;
 }
