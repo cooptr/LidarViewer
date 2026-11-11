@@ -10,6 +10,7 @@ T read_at(const std::vector<char>& buf, size_t offset) {
 }
 
 std::vector<Point> load_las(const std::string& las_file);
+std::vector<Point> load_points(const std::string& path);
 
 struct LasHeader {
     uint16_t recordLength, headerLength;

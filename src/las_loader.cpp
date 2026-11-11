@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <vector>
 #include <glm/glm.hpp>
+#include <filesystem>
+#include <cctype>
+#include <algorithm>
 
 #include "ply_loader.hpp"
 #include "las_loader.hpp"
@@ -99,6 +102,15 @@ glm::vec3 ctag_convert(uint8_t ctag){
     }
 }
 
+int rgb_offset(uint8_t format) {
+    switch (format) {
+        case 2:             return 20;
+        case 3: case 5:     return 28;
+        case 7: case 8: case 10: return 30;
+        default:            return -1;
+    }
+}
+
 std::vector<Point> load_las(const std::string& las_file){
     std::vector<Point> pts;
     std::ifstream file(las_file, std::ios::binary);
@@ -144,6 +156,7 @@ std::vector<Point> load_las(const std::string& las_file){
     if ((size_t)file.gcount() != block.size()) return {};
 
     pts.reserve(pointCount);
+    int rgbOff = rgb_offset(format);
     for (size_t i = 0; i < pointCount; i++){
         size_t current_record = i * recordLength;
 
@@ -152,6 +165,12 @@ std::vector<Point> load_las(const std::string& las_file){
         uint8_t cls = flags & 0x1F;
         if (cls > 18) cls = 0;
 
+        uint16_t r = 0, g = 0, b = 0;
+        if (rgbOff >= 0) {
+        r = read_at<uint16_t>(block, current_record + rgbOff);
+        g = read_at<uint16_t>(block, current_record + rgbOff + 2);
+        b = read_at<uint16_t>(block, current_record + rgbOff + 4);
+        }
         int32_t rx = read_at<int32_t>(block, current_record + 0);
         int32_t ry = read_at<int32_t>(block, current_record + 4);
         int32_t rz = read_at<int32_t>(block, current_record + 8);
@@ -161,7 +180,9 @@ std::vector<Point> load_las(const std::string& las_file){
         double z = rz * xyz_scale[2] + xyz_offsets[2] - center[2];
 
         Point p;
+        glm::vec3 rgb(static_cast<float>(r)/255,static_cast<float>(g)/255,static_cast<float>(b)/255);
         p.ctag_rgb  = ctag_convert(cls);
+        p.rgb = rgb;
         p.x = static_cast<float>(x);
         p.y = static_cast<float>(z);
         p.z = static_cast<float>(-y);
@@ -170,4 +191,18 @@ std::vector<Point> load_las(const std::string& las_file){
     }
     normalize(pts);
     return pts;
+}
+
+std::vector<Point> load_points(const std::string& path) {
+    std::string path_extension = std::filesystem::path(path).extension().string();
+    std::transform(path_extension.begin(), path_extension.end(), path_extension.begin(), [](unsigned char c) { return std::tolower(c); });
+    if (path_extension == ".ply"){
+        return get_points(path);
+    }
+    if (path_extension == ".las"){      
+        return load_las(path);
+    }
+    std::cout << "Unsupported file type: ext='" << path_extension
+          << "' path='" << path << "'\n";
+    return {};
 }

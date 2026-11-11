@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 struct AppState {
     double x;
     double y;
@@ -8,4 +9,6 @@ struct AppState {
     bool dragging = false;
     float pointSize = 3.0f;
     int colorMode = 0;
+    bool loadRequested = false;
+    std::string pendingPath;
 };

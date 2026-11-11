@@ -5,6 +5,7 @@ layout (location = 0) in vec3 aPos;
 layout (location = 1) in float aintensity;
 layout (location = 2) in float aconfidence;
 layout (location = 3) in vec3 actag_rgb;
+layout (location = 4) in vec3 argb;
 
 uniform mat4 viewProj;
 uniform float pointSize;
@@ -13,6 +14,7 @@ out float height;
 out float confidence;
 out float intensity;
 out vec3 ctag_rgb;
+out vec3 rgb;
 
 void main()
 {
@@ -22,6 +24,7 @@ void main()
     confidence = aconfidence;
     intensity = aintensity;
     ctag_rgb = actag_rgb;
+    rgb = argb;
 }
 )glsl";
 
@@ -34,6 +37,7 @@ in float height;
 in float confidence;
 in float intensity;
 in vec3 ctag_rgb;
+in vec3 rgb;
 
 void main()
 {
@@ -44,7 +48,8 @@ void main()
     if (colorMode == 0)      v = mix(low, high, clamp(height * 0.5 + 0.5, 0.0, 1.0));
     else if (colorMode == 1) v = mix(low, high, clamp(confidence, 0.0, 1.0));
     else if (colorMode == 2) v = mix(low, high, clamp(intensity, 0.0, 1.0));
-    else                     v = ctag_rgb;
+    else if (colorMode == 3) v = ctag_rgb;
+    else v = rgb;
 
     FragColor = vec4(v, 1.0);
 }

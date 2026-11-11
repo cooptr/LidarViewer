@@ -35,6 +35,12 @@ void Window::mouse_button_callback(GLFWwindow* window, int button, int action, i
     }
 }
 
+void Window::drop_callback(GLFWwindow* window, int count, const char** paths) {
+    AppState* state = (AppState*)glfwGetWindowUserPointer(window);
+    state->pendingPath = paths[0];
+    state->loadRequested = true;
+}
+
 void Window::scroll_callback(GLFWwindow* window, double, double yoffset) {
     AppState* state = (AppState*)glfwGetWindowUserPointer(window);
     if (!state) return;
@@ -65,6 +71,7 @@ Window::Window(const int width, const int height, const char* name, AppState* st
     glfwSetCursorPosCallback(window_pointer, cursor_position_callback);
     glfwSetScrollCallback(window_pointer, scroll_callback);
     glfwSetMouseButtonCallback(window_pointer, mouse_button_callback);
+    glfwSetDropCallback(window_pointer, drop_callback);
 
     glEnable(GL_PROGRAM_POINT_SIZE);
     glEnable(GL_DEPTH_TEST);   

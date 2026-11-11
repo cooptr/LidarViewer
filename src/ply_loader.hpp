@@ -12,6 +12,7 @@ struct PlyHeader {
 
 struct Point {
     glm::vec3 ctag_rgb;
+    glm::vec3 rgb;
     float x, y, z, intensity, confidence;
 };
 
