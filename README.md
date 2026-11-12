@@ -4,9 +4,11 @@ A lightweight 3D point cloud viewer written in C++17 and OpenGL 3.3. It loads Li
 
 
 
-![enter image description here](https://cdn.discordapp.com/attachments/684272640114163738/1569994710653607986/image.png?ex=6af57b04&is=6af42984&hm=25ebdbdcffa1295058bbd8b5588b389203b58ec359e8790e58802640fbbb6e2c&)
+<img width="786" height="619" alt="image" src="https://github.com/user-attachments/assets/edb5f390-83a7-4b2d-99e7-cdc9a89ad785" />
 
-![enter image description here](https://cdn.discordapp.com/attachments/684272640114163738/1569995048009863228/image.png?ex=6af57b54&is=6af429d4&hm=3806820c0d6f9e835690d15ec706319617845297b8759e687430122d37d97e6b&)
+
+<img width="783" height="630" alt="image" src="https://github.com/user-attachments/assets/ff6fe329-c80f-47a3-96fc-007c949700ff" />
+
 
 ## Features
 
