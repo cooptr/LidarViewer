@@ -109,6 +109,18 @@ std::vector<Point> get_points(const std::string& ply_file){
         if (line == "end_header") break;
     }
 
+    // Each ASCII vertex row takes at least 2 bytes per property, so a header
+    // claiming more vertices than the file can hold is corrupt.
+    const std::streampos bodyStart = file.tellg();
+    file.seekg(0, std::ios::end);
+    const std::streamoff bodyBytes = bodyStart >= 0 ? file.tellg() - bodyStart : 0;
+    file.seekg(bodyStart);
+    const size_t maxVertices = static_cast<size_t>(bodyBytes) / (2 * std::max<size_t>(h.props.size(), 1)) + 1;
+    if (h.vertexCount > maxVertices) {
+        std::cout << "PLY: header claims " << h.vertexCount << " vertices but the file is too small: " << ply_file << '\n';
+        return {};
+    }
+
     std::vector<Point> result;
     result.reserve(h.vertexCount);
     std::vector<float> row(h.props.size());

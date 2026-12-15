@@ -39,8 +39,12 @@ bool FileBrowser::draw(std::string& chosenPath) {
 
     ImGui::TextWrapped("%s", dir.string().c_str());
     if (ImGui::Button("Home"))  { if (const char* h = getenv("HOME")) { dir = h; dirty = true; } }
-    ImGui::SameLine();
-    if (ImGui::Button("/mnt/c")) { dir = "/mnt/c"; dirty = true; }
+    // WSL: shortcut to the Windows C: drive, only where it exists.
+    static const bool hasWindowsDrive = [] { std::error_code ec; return std::filesystem::is_directory("/mnt/c", ec); }();
+    if (hasWindowsDrive) {
+        ImGui::SameLine();
+        if (ImGui::Button("/mnt/c")) { dir = "/mnt/c"; dirty = true; }
+    }
 
     ImGui::BeginChild("files", ImVec2(0, 220), true);
     if (dir != dir.root_path() && ImGui::Selectable("[ .. ]")) {

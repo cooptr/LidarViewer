@@ -28,9 +28,12 @@ void Window::cursor_position_callback(GLFWwindow* window, double xpos, double yp
 
 void Window::mouse_button_callback(GLFWwindow* window, int button, int action, int) {
     AppState* state = (AppState*)glfwGetWindowUserPointer(window);
-    if (state && button == GLFW_MOUSE_BUTTON_LEFT) {
-        state->dragging = (action == GLFW_PRESS);
-        if (state->dragging) glfwGetCursorPos(window, &state->x, &state->y);
+    if (!state || button != GLFW_MOUSE_BUTTON_LEFT) return;
+    if (action == GLFW_RELEASE) { state->dragging = false; return; }
+    // A press that starts on an ImGui panel belongs to the panel, not the camera.
+    if (action == GLFW_PRESS && !ImGui::GetIO().WantCaptureMouse) {
+        state->dragging = true;
+        glfwGetCursorPos(window, &state->x, &state->y);
     }
 }
 
@@ -87,7 +90,7 @@ Window::~Window() {
 float Window::aspect() const {
     int w, h;
     glfwGetFramebufferSize(window_pointer, &w, &h);
-    if (h == 0) h = 1;                       
+    if (w <= 0 || h <= 0) return 1.0f;   // minimized
     return static_cast<float>(w) / h;
 }
 

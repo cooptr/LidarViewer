@@ -198,6 +198,11 @@ std::vector<Point> load_las(const std::string& las_file){
         }
         if (maxChannel <= 255) rgbScale = 255.0f;
     }
+    // Scanners store intensity as 8-, 12- or 16-bit values; stretch to what the file uses.
+    uint16_t maxIntensity = 0;
+    for (size_t i = 0; i < pointCount; i++)
+        maxIntensity = std::max(maxIntensity, read_at<uint16_t>(block, i * recordLength + 12));
+    const float intensityScale = maxIntensity > 0 ? static_cast<float>(maxIntensity) : 1.0f;
 
     for (size_t i = 0; i < pointCount; i++){
         size_t current_record = i * recordLength;
@@ -236,7 +241,7 @@ std::vector<Point> load_las(const std::string& las_file){
         p.x = static_cast<float>(x);
         p.y = static_cast<float>(z);
         p.z = static_cast<float>(-y);
-        p.intensity = read_at<uint16_t>(block, current_record + 12) / 65535.0f;
+        p.intensity = read_at<uint16_t>(block, current_record + 12) / intensityScale;
         pts.push_back(p);
     }
     normalize(pts);

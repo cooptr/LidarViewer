@@ -131,4 +131,4 @@ Also, dragging files from Windows Explorer onto a WSLg window isn't supported, w
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
