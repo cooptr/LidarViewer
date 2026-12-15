@@ -2,6 +2,7 @@
 #include "imgui.h"
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 
 namespace fs = std::filesystem;
 

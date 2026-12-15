@@ -7,13 +7,15 @@
 
 struct PlyHeader {
     size_t vertexCount = 0;
+    std::string format;              // "ascii", "binary_little_endian", ...
     std::vector<std::string> props;
 };
 
 struct Point {
-    glm::vec3 ctag_rgb;
-    glm::vec3 rgb;
-    float x, y, z, intensity, confidence;
+    glm::vec3 ctag_rgb{0.5f};
+    glm::vec3 rgb{0.0f};
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float intensity = 0.0f, confidence = 0.0f;
 };
 
 PlyHeader read_header(const std::string& ply_file);

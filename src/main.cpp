@@ -1,10 +1,7 @@
-#include <iostream>
-#include <vector>
-#include "ply_loader.hpp"
 #include "renderer.hpp"
-#include "las_loader.hpp"
 
-int main() {
-  render_test("");
+// Usage: pcviewer [path/to/cloud.las|.ply]
+int main(int argc, char** argv) {
+  render_test(argc > 1 ? argv[1] : "");
   return 0;
 }

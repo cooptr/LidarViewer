@@ -4,7 +4,6 @@
 #include "imgui.h"
 #include <glm/glm.hpp>
 #include "window.hpp"
-#include <stdexcept>
 #include "app_state.hpp"
 
 void Window::framebuffer_size_callback(GLFWwindow*, int width, int height) {
@@ -37,13 +36,14 @@ void Window::mouse_button_callback(GLFWwindow* window, int button, int action, i
 
 void Window::drop_callback(GLFWwindow* window, int count, const char** paths) {
     AppState* state = (AppState*)glfwGetWindowUserPointer(window);
+    if (!state || count <= 0 || !paths || !paths[0]) return;
     state->pendingPath = paths[0];
     state->loadRequested = true;
 }
 
 void Window::scroll_callback(GLFWwindow* window, double, double yoffset) {
     AppState* state = (AppState*)glfwGetWindowUserPointer(window);
-    if (!state) return;
+    if (!state || ImGui::GetIO().WantCaptureMouse) return;   // scrolling a panel, not the view
 
     state->distance *= (yoffset > 0) ? 0.9f : 1.1f;
     state->distance = glm::clamp(state->distance, 0.15f, 20.0f);

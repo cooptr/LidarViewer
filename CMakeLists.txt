@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.20)
 project(PointCloudViewer LANGUAGES C CXX)
  
 set(CMAKE_CXX_STANDARD 17)
@@ -51,7 +51,6 @@ add_library(imgui STATIC
   ${imgui_SOURCE_DIR}/imgui_draw.cpp
   ${imgui_SOURCE_DIR}/imgui_tables.cpp
   ${imgui_SOURCE_DIR}/imgui_widgets.cpp
-  ${imgui_SOURCE_DIR}/imgui_demo.cpp
   ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
   ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
 target_include_directories(imgui PUBLIC
@@ -68,7 +67,6 @@ add_executable(pcviewer
   src/point_cloud.cpp
   src/window.cpp
   src/file_browser.cpp
-  # add later: src/ply_loader.cpp src/renderer.cpp src/camera.cpp ...
 )
 target_link_libraries(pcviewer PRIVATE glfw glad glm::glm imgui)
  

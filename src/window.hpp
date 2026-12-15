@@ -1,15 +1,14 @@
+#pragma once
 struct GLFWwindow;
-#include "renderer.hpp"
 #include "app_state.hpp"
 class Window {
 public:
     Window(const int width, const int height, const char* name, AppState* state);
     ~Window();
     Window(const Window&) = delete;
-    Window operator=(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
     
     GLFWwindow* get_window_ptr() const;
-    AppState* get_state_ptr() const;
     bool should_close() const;
 
     void swap();
@@ -26,7 +25,6 @@ public:
     static void scroll_callback(GLFWwindow* window, double xoffset, double yoffset);
     static void drop_callback(GLFWwindow*, int count, const char** paths);
 private:
-AppState* state_pointer;
-int width_, height_;
-GLFWwindow* window_pointer;
+    AppState* state_pointer;
+    GLFWwindow* window_pointer;
 };

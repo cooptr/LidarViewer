@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <vector>
 #include <glad/glad.h>
 
@@ -34,12 +35,10 @@ void PointCloud::upload(const std::vector<Point>& pts) {
 
     glBindBuffer(GL_ARRAY_BUFFER, 0); 
     glBindVertexArray(0);
-
-    glEnable(GL_PROGRAM_POINT_SIZE);
-    glEnable(GL_DEPTH_TEST);
 }
 
 void PointCloud::draw() const {
+    if (count_ == 0) return;
     glBindVertexArray(vao_);
     glDrawArrays(GL_POINTS, 0, count_);
 }
