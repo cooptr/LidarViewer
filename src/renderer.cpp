@@ -8,6 +8,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <stdio.h>   
 #include <cstddef>
+#include <filesystem>
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
@@ -29,15 +30,18 @@ void imgui_setup(GLFWwindow* w) {
     ImGui_ImplOpenGL3_Init("#version 330");
 }
 
-void render_test(const std::string& las_file){  
+void render_test(const std::string& initial_file){
     AppState state{};
     Window window(800, 600, "LidarViewer", &state);
     Shader shader(vertexShaderSource, fragmentShaderSource);
     PointCloud pointcloud;
     FileBrowser browser;
-    pointcloud.upload(load_las(las_file));
     std::string chosen;
- 
+    if (!initial_file.empty()) {
+        state.pendingPath = initial_file;
+        state.loadRequested = true;
+    }
+
 
     glm::vec3 eye(0.0f, 0.0f, 0.0f);
     glm::vec3 target(0.0f, 0.0f, 0.0f);
@@ -50,13 +54,17 @@ void render_test(const std::string& las_file){
         if (state.loadRequested) {
             state.loadRequested = false;
             auto pts = load_points(state.pendingPath);
-        if (!pts.empty()) {
-            pointcloud.upload(pts);
-        }   
-        else {
-            
+            const std::string name = std::filesystem::path(state.pendingPath).filename().string();
+            if (!pts.empty()) {
+                pointcloud.upload(pts);
+                state.statusMessage = "Loaded " + name;
+                state.statusIsError = false;
+            } else {
+                // The loaders print the exact reason to the terminal.
+                state.statusMessage = "Couldn't load " + name + " (unsupported, compressed, or corrupt file; see terminal)";
+                state.statusIsError = true;
+            }
         }
-    }
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
@@ -69,7 +77,13 @@ void render_test(const std::string& las_file){
         ImGui::Begin("Controls");
         ImGui::SliderFloat("Point size", &state.pointSize, 1.0f, 10.0f);
         ImGui::Combo("Color by", &state.colorMode, "Height\0Confidence\0Intensity\0Class\0RGB\0");
-        ImGui::Text("%d points", (int)pointcloud.getcount());
+        ImGui::Text("%zu points", pointcloud.getcount());
+        if (!state.statusMessage.empty()) {
+            const ImVec4 color = state.statusIsError ? ImVec4(1.0f, 0.45f, 0.45f, 1.0f) : ImVec4(0.6f, 0.9f, 0.6f, 1.0f);
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextColored(color, "%s", state.statusMessage.c_str());
+            ImGui::PopTextWrapPos();
+        }
         ImGui::Text("%.1f FPS", ImGui::GetIO().Framerate);
         ImGui::End();
 

@@ -4,7 +4,6 @@
 #include "imgui.h"
 #include <glm/glm.hpp>
 #include "window.hpp"
-#include <stdexcept>
 #include "app_state.hpp"
 
 void Window::framebuffer_size_callback(GLFWwindow*, int width, int height) {
@@ -29,21 +28,25 @@ void Window::cursor_position_callback(GLFWwindow* window, double xpos, double yp
 
 void Window::mouse_button_callback(GLFWwindow* window, int button, int action, int) {
     AppState* state = (AppState*)glfwGetWindowUserPointer(window);
-    if (state && button == GLFW_MOUSE_BUTTON_LEFT) {
-        state->dragging = (action == GLFW_PRESS);
-        if (state->dragging) glfwGetCursorPos(window, &state->x, &state->y);
+    if (!state || button != GLFW_MOUSE_BUTTON_LEFT) return;
+    if (action == GLFW_RELEASE) { state->dragging = false; return; }
+    // A press that starts on an ImGui panel belongs to the panel, not the camera.
+    if (action == GLFW_PRESS && !ImGui::GetIO().WantCaptureMouse) {
+        state->dragging = true;
+        glfwGetCursorPos(window, &state->x, &state->y);
     }
 }
 
 void Window::drop_callback(GLFWwindow* window, int count, const char** paths) {
     AppState* state = (AppState*)glfwGetWindowUserPointer(window);
+    if (!state || count <= 0 || !paths || !paths[0]) return;
     state->pendingPath = paths[0];
     state->loadRequested = true;
 }
 
 void Window::scroll_callback(GLFWwindow* window, double, double yoffset) {
     AppState* state = (AppState*)glfwGetWindowUserPointer(window);
-    if (!state) return;
+    if (!state || ImGui::GetIO().WantCaptureMouse) return;   // scrolling a panel, not the view
 
     state->distance *= (yoffset > 0) ? 0.9f : 1.1f;
     state->distance = glm::clamp(state->distance, 0.15f, 20.0f);
@@ -87,7 +90,7 @@ Window::~Window() {
 float Window::aspect() const {
     int w, h;
     glfwGetFramebufferSize(window_pointer, &w, &h);
-    if (h == 0) h = 1;                       
+    if (w <= 0 || h <= 0) return 1.0f;   // minimized
     return static_cast<float>(w) / h;
 }
 

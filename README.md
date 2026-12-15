@@ -15,7 +15,7 @@ A lightweight 3D point cloud viewer written in C++17 and OpenGL 3.3. It loads Li
 - **LAS loader** (versions 1.2 to 1.4, uncompressed): reads the header at fixed byte offsets, applies the scale and offset to the integer coordinates in double precision, and recenters the cloud before converting to float, so large real-world coordinates (UTM, State Plane) don't jitter.
 - **ASCII PLY loader**: parses the header to find the vertex count and property order by name, so files with different column orders work. Faces are ignored.
 - **Orbit camera**: left-drag to orbit, scroll to zoom, perspective projection with the aspect ratio following the window.
-- **Live coloring** (switchable from the UI): by height, confidence, intensity, or LAS classification.
+- **Live coloring** (switchable from the UI): by height, confidence, intensity, LAS classification, or the file's own RGB colors.
 - **Adjustable point size** and an on-screen point count and FPS readout.
 - **In-app file browser** for loading a different file while the viewer is running.
 - **LAS details handled**: Z-up to Y-up axis conversion (without mirroring the scene), withheld points skipped, classification flags masked off before the color lookup, extra per-point bytes skipped using the header's record length.
@@ -65,8 +65,9 @@ glad 0.1.36 declares a very old minimum CMake version, which CMake 4+ rejects. `
 | Left mouse drag | Orbit the camera |
 | Scroll wheel | Zoom in and out |
 | Point size slider | Change the size of each point |
-| Color by dropdown | Height, Confidence, Intensity, or Class |
+| Color by dropdown | Height, Confidence, Intensity, Class, or RGB |
 | File browser panel | Pick a `.las` or `.ply` file to load |
+| Drag and drop | Drop a `.las` or `.ply` file on the window to load it |
 | Esc | Quit |
 
 ## Supported formats
@@ -74,10 +75,10 @@ glad 0.1.36 declares a very old minimum CMake version, which CMake 4+ rejects. `
 | Format | Status |
 |---|---|
 | LAS 1.2 to 1.4, uncompressed | Supported (positions, intensity, classification) |
-| PLY, ASCII | Supported (vertices only) |
+| PLY, ASCII | Supported (x/y/z, plus intensity, confidence and red/green/blue when present) |
 | PLY, binary | Not yet |
-| LAZ (compressed LAS) | Not yet, detected and rejected |
-| LAS point formats 6 to 10 | Positions and intensity work. The classification and flag byte layout differs from formats 0 to 5 and is not handled yet |
+| LAZ (compressed LAS) | Not supported; detected and rejected with a message |
+| LAS point formats 6 to 10 | Supported, including their separate classification byte and withheld flag |
 
 ## Project layout
 
@@ -130,4 +131,4 @@ Also, dragging files from Windows Explorer onto a WSLg window isn't supported, w
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).

@@ -129,6 +129,22 @@ std::vector<Point> load_las(const std::string& las_file){
     uint16_t recordLength = read_at<uint16_t>(las_data, POINT_DATA_RECORD_LENGTH);
     uint16_t headerLength = read_at<uint16_t>(las_data, HEADER_SIZE);
 
+    // LAZ (LASzip) marks compressed point data by setting bit 7 (and 6) of the format byte.
+    if (format & 0xC0) {
+        std::cout << "LAS: compressed (LAZ) point data is not supported: " << las_file << '\n';
+        return {};
+    }
+    if (format > 10) {
+        std::cout << "LAS: unknown point data format " << int(format) << ": " << las_file << '\n';
+        return {};
+    }
+    // Smallest legal record for each point format (LAS 1.4 spec, table of record lengths).
+    static constexpr uint16_t MIN_RECORD[11] = {20, 28, 26, 34, 57, 63, 30, 36, 38, 59, 67};
+    if (headerLength < MIN_HEADER_LENGTH || recordLength < MIN_RECORD[format]) {
+        std::cout << "LAS: header or record length is invalid: " << las_file << '\n';
+        return {};
+    }
+
     if (headerLength > MIN_HEADER_LENGTH){
         las_data.resize(headerLength);
         file.read(las_data.data() + MIN_HEADER_LENGTH, headerLength - MIN_HEADER_LENGTH);
@@ -150,26 +166,65 @@ std::vector<Point> load_las(const std::string& las_file){
         center[i] = (mx + mn)/2;
     }
 
+    if (dataOffset < headerLength) {
+        std::cout << "LAS: point data offset is inside the header: " << las_file << '\n';
+        return {};
+    }
+    // Check the points fit in the file before allocating, so a corrupt count
+    // can't overflow or ask for terabytes.
+    file.seekg(0, std::ios::end);
+    const uint64_t fileSize = static_cast<uint64_t>(file.tellg());
+    if (dataOffset > fileSize || pointCount > (fileSize - dataOffset) / recordLength) {
+        std::cout << "LAS: file is truncated (header says " << pointCount << " points): " << las_file << '\n';
+        return {};
+    }
     file.seekg(dataOffset);
-    std::vector<char> block((size_t)pointCount * recordLength);
+    std::vector<char> block(static_cast<size_t>(pointCount) * recordLength);
     file.read(block.data(), block.size());
     if ((size_t)file.gcount() != block.size()) return {};
 
     pts.reserve(pointCount);
-    int rgbOff = rgb_offset(format);
+    const int rgbOff = rgb_offset(format);
+    const bool extended = format >= 6;   // formats 6-10 moved the flags and classification
+
+    // The spec says RGB is 16-bit, but many writers store 0-255. Scale by what the file uses.
+    float rgbScale = 65535.0f;
+    if (rgbOff >= 0) {
+        uint16_t maxChannel = 0;
+        for (size_t i = 0; i < pointCount; i++) {
+            const size_t rec = i * recordLength + rgbOff;
+            maxChannel = std::max({maxChannel, read_at<uint16_t>(block, rec),
+                                   read_at<uint16_t>(block, rec + 2), read_at<uint16_t>(block, rec + 4)});
+        }
+        if (maxChannel <= 255) rgbScale = 255.0f;
+    }
+    // Scanners store intensity as 8-, 12- or 16-bit values; stretch to what the file uses.
+    uint16_t maxIntensity = 0;
+    for (size_t i = 0; i < pointCount; i++)
+        maxIntensity = std::max(maxIntensity, read_at<uint16_t>(block, i * recordLength + 12));
+    const float intensityScale = maxIntensity > 0 ? static_cast<float>(maxIntensity) : 1.0f;
+
     for (size_t i = 0; i < pointCount; i++){
         size_t current_record = i * recordLength;
 
-        uint8_t flags = read_at<uint8_t>(block, current_record + 15);
-        if (flags & 0x80) continue;                   
-        uint8_t cls = flags & 0x1F;
+        uint8_t cls;
+        if (extended) {
+            // byte 15: classification flags (bit 2 = withheld), byte 16: classification
+            if (read_at<uint8_t>(block, current_record + 15) & 0x04) continue;
+            cls = read_at<uint8_t>(block, current_record + 16);
+        } else {
+            // byte 15: bits 0-4 classification, bit 7 withheld
+            uint8_t flags = read_at<uint8_t>(block, current_record + 15);
+            if (flags & 0x80) continue;
+            cls = flags & 0x1F;
+        }
         if (cls > 18) cls = 0;
 
         uint16_t r = 0, g = 0, b = 0;
         if (rgbOff >= 0) {
-        r = read_at<uint16_t>(block, current_record + rgbOff);
-        g = read_at<uint16_t>(block, current_record + rgbOff + 2);
-        b = read_at<uint16_t>(block, current_record + rgbOff + 4);
+            r = read_at<uint16_t>(block, current_record + rgbOff);
+            g = read_at<uint16_t>(block, current_record + rgbOff + 2);
+            b = read_at<uint16_t>(block, current_record + rgbOff + 4);
         }
         int32_t rx = read_at<int32_t>(block, current_record + 0);
         int32_t ry = read_at<int32_t>(block, current_record + 4);
@@ -180,13 +235,13 @@ std::vector<Point> load_las(const std::string& las_file){
         double z = rz * xyz_scale[2] + xyz_offsets[2] - center[2];
 
         Point p;
-        glm::vec3 rgb(static_cast<float>(r)/255,static_cast<float>(g)/255,static_cast<float>(b)/255);
+        glm::vec3 rgb(r / rgbScale, g / rgbScale, b / rgbScale);
         p.ctag_rgb  = ctag_convert(cls);
         p.rgb = rgb;
         p.x = static_cast<float>(x);
         p.y = static_cast<float>(z);
         p.z = static_cast<float>(-y);
-        p.intensity = read_at<uint16_t>(block, current_record + 12) / 65535.0f;
+        p.intensity = read_at<uint16_t>(block, current_record + 12) / intensityScale;
         pts.push_back(p);
     }
     normalize(pts);
@@ -199,8 +254,12 @@ std::vector<Point> load_points(const std::string& path) {
     if (path_extension == ".ply"){
         return get_points(path);
     }
-    if (path_extension == ".las"){      
+    if (path_extension == ".las"){
         return load_las(path);
+    }
+    if (path_extension == ".laz"){
+        std::cout << "LAZ (compressed LAS) is not supported; decompress it to .las first: " << path << '\n';
+        return {};
     }
     std::cout << "Unsupported file type: ext='" << path_extension
           << "' path='" << path << "'\n";

@@ -24,7 +24,10 @@ PlyHeader read_header(const std::string& ply_file) {
         std::string keyword;
         iss >> keyword;                      
 
-        if (keyword == "element") {
+        if (keyword == "format") {
+            iss >> h.format;
+        }
+        else if (keyword == "element") {
             std::string name;
             size_t count = 0;
             iss >> name >> count;
@@ -74,46 +77,76 @@ void normalize(std::vector<Point>& pts) {
 }
 
 std::vector<Point> get_points(const std::string& ply_file){
+    if (!std::ifstream(ply_file)) {
+        std::cout << "PLY: couldn't open " << ply_file << '\n';
+        return {};
+    }
     PlyHeader h = read_header(ply_file);
-    std::vector<Point> result(h.vertexCount);
+    if (h.format != "ascii") {
+        std::cout << "PLY: only ASCII PLY is supported (file is '"
+                  << (h.format.empty() ? "not a PLY file" : h.format) << "'): " << ply_file << '\n';
+        return {};
+    }
 
-    int ix = find_col(h, "x");
-    int iy = find_col(h, "y");
-    int iz = find_col(h, "z");
-    int ii = find_col(h, "intensity");
-    int ic = find_col(h, "confidence");
+    const int ix = find_col(h, "x");
+    const int iy = find_col(h, "y");
+    const int iz = find_col(h, "z");
+    if (ix < 0 || iy < 0 || iz < 0) {
+        std::cout << "PLY: vertex has no x/y/z properties: " << ply_file << '\n';
+        return {};
+    }
+    const int ii = find_col(h, "intensity");
+    const int ic = find_col(h, "confidence");
+    const int ir = find_col(h, "red");
+    const int ig = find_col(h, "green");
+    const int ib = find_col(h, "blue");
+    const bool hasRgb = ir >= 0 && ig >= 0 && ib >= 0;
 
-    std::vector<std::string> row(h.props.size());
     std::ifstream file(ply_file);
     std::string line;
-
-    size_t i = 0;
-    Point p;
-    bool past_headers = false;
-
-    while(std::getline(file, line)){
-
-        std::istringstream iss(line);
-        if (i >= h.vertexCount) break;
-        if (past_headers){
-            for (std::string& v : row) iss >> v;
-            p.x = std::stof(row[ix]);
-            p.y = std::stof(row[iy]);
-            p.z = std::stof(row[iz]);
-            p.intensity = std::stof(row[ii]);
-            p.confidence = std::stof(row[ic]);
-            result[i] = p;
-            ++i;
-        }
-        if (line == "end_header"){
-            past_headers = true;
-        }
+    while (std::getline(file, line)) {            // skip the header
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line == "end_header") break;
     }
-    //normalize(result);
-    //for (size_t i = 0; i < h.vertexCount; i++){
-        //std::cout << "x: " << result[i].x << "y: " << result[i].y << "z: " << result[i].z << " " << '\n';
-    //}
-    file.close();
+
+    // Each ASCII vertex row takes at least 2 bytes per property, so a header
+    // claiming more vertices than the file can hold is corrupt.
+    const std::streampos bodyStart = file.tellg();
+    file.seekg(0, std::ios::end);
+    const std::streamoff bodyBytes = bodyStart >= 0 ? file.tellg() - bodyStart : 0;
+    file.seekg(bodyStart);
+    const size_t maxVertices = static_cast<size_t>(bodyBytes) / (2 * std::max<size_t>(h.props.size(), 1)) + 1;
+    if (h.vertexCount > maxVertices) {
+        std::cout << "PLY: header claims " << h.vertexCount << " vertices but the file is too small: " << ply_file << '\n';
+        return {};
+    }
+
+    std::vector<Point> result;
+    result.reserve(h.vertexCount);
+    std::vector<float> row(h.props.size());
+    size_t skipped = 0;
+
+    for (size_t i = 0; i < h.vertexCount && std::getline(file, line); ++i) {
+        std::istringstream iss(line);
+        bool ok = true;
+        for (float& v : row) {
+            if (!(iss >> v)) { ok = false; break; }   // short row or not a number
+        }
+        if (!ok) { ++skipped; continue; }
+
+        Point p;
+        p.x = row[ix];
+        p.y = row[iy];
+        p.z = row[iz];
+        if (ii >= 0) p.intensity = row[ii];
+        if (ic >= 0) p.confidence = row[ic];
+        if (hasRgb) p.rgb = glm::clamp(glm::vec3(row[ir], row[ig], row[ib]) / 255.0f, 0.0f, 1.0f);
+        result.push_back(p);
+    }
+    if (skipped) std::cout << "PLY: skipped " << skipped << " malformed vertex rows\n";
+    if (result.size() < h.vertexCount)
+        std::cout << "PLY: expected " << h.vertexCount << " vertices, read " << result.size() << '\n';
+
     normalize(result);
     return result;
 }
